@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Clube do Livro</title>
+<meta name="claude:search" content="Checklist de leitura para um clube do livro a dois. Cada pessoa marca os livros concluídos e dá notas de 1 a 5 luas. Visual tranquilo de noite de lua, com notas em luas.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&display=swap">
+<style>
+:root{--bg:#eceefa;--card:#fff;--ink:#242a52;--mut:#5a6085;--line:#c9cce6;--acc:#4b4699;--star:#4b4699;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1430;--card:#1a2147;--ink:#eef0ff;--mut:#aab1da;--line:#353e70;--acc:#bdb8ff;--star:#ffe7a3}}
+:root[data-theme="light"]{color-scheme:light;--bg:#eceefa;--card:#fff;--ink:#242a52;--mut:#5a6085;--line:#c9cce6;--acc:#4b4699;--star:#4b4699}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1430;--card:#1a2147;--ink:#eef0ff;--mut:#aab1da;--line:#353e70;--acc:#bdb8ff;--star:#ffe7a3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 16px}
+h1,h2{font-family:"Quicksand",system-ui,sans-serif;line-height:1.15}
+h1{font-size:2.2rem;font-weight:700;margin:0}
+h2{font-size:1.2rem;margin:0}
+p{color:var(--mut)}
+input,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:9px 12px;min-width:0}
+button{cursor:pointer}
+.add,.names{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.add input,.names input{flex:1 1 180px}
+.primary{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+article{background:var(--card);border-left:10px solid var(--c);border-radius:4px 12px 12px 4px;padding:14px;margin:12px 0}
+article p{margin:2px 0}
+.r{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;border-top:1px solid var(--line);padding:8px 0}
+.r b{flex:1 1 90px;overflow-wrap:anywhere}
+.s button{border:0;background:none;padding:2px 3px;font-size:1.5rem;color:var(--star)}
+header{position:relative;overflow:hidden;border-radius:20px;padding:110px 20px 20px;color:#eef0ff;background:radial-gradient(1.5px 1.5px at 12% 22%,#fff 99%,transparent),radial-gradient(1px 1px at 34% 48%,#fff 99%,transparent),radial-gradient(1.5px 1.5px at 55% 16%,#fff 99%,transparent),radial-gradient(1px 1px at 92% 68%,#fff 99%,transparent),linear-gradient(#0c1030,#343a78)}
+header::after{content:"";position:absolute;top:22px;right:28px;width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 30% 35%,#d9d3b4 0 9px,transparent 10px),radial-gradient(circle at 65% 65%,#d9d3b4 0 13px,transparent 14px),#f6f0d4;box-shadow:0 0 40px 8px #f6f0d455}
+header p{color:#cfd4ff;margin:6px 0 0}
+select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:9px 12px}
+.s button{filter:grayscale(1);opacity:.3}.s button.on{filter:none;opacity:1}
+footer{text-align:center;color:var(--mut);padding:16px 0}
+.del{border:0;background:none;color:var(--mut);font-size:.85rem;padding:4px 0}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Clube do Livro</h1><p>Uma boa história, a lua lá fora e sem pressa.</p></header>
+<p id="info" role="status">Carregando a estante…</p>
+<button class="primary" id="login" hidden>Entrar com Google</button>
+<div class="names"><input id="n1" aria-label="Nome do primeiro leitor" placeholder="Seu nome" maxlength="30"><input id="n2" aria-label="Nome do segundo leitor" placeholder="Nome do amigo" maxlength="30"></div>
+<div class="add"><input id="t" aria-label="Título" placeholder="Título do livro" maxlength="150"><input id="a" aria-label="Autor" placeholder="Autor (opcional)" maxlength="100"><select id="g" aria-label="Gênero"><option>Suspense</option><option>Casos criminais</option><option>Romance hot</option><option>Ficção científica</option><option>Romance</option></select><button class="primary" id="ok" disabled>Adicionar livro</button></div>
+<div id="list"></div>
+<footer>Livro terminado pelos dois pede um hambúrguer 🍔</footer>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const cores=["#7c74d9","#4f9db8","#c77fa8","#6d86c9","#d6b25e"];
+let db,books=[],names={};
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+async function run(fn){try{await fn()}catch(e){$("info").textContent="Não foi possível salvar. Tente de novo."}}
+function render(){
+  const done=k=>books.filter(b=>b[k]&&b[k].lido).length;
+  $("info").textContent=books.length?`${books.length} na estante. ${names.n1||"Leitor 1"} concluiu ${done("r1")}, ${names.n2||"Leitor 2"} concluiu ${done("r2")}.`:"A estante está vazia. Adicionem o primeiro livro.";
+  $("list").replaceChildren(...books.map((b,i)=>{
+    const card=el("article");card.style.setProperty("--c",cores[i%cores.length]);
+    card.append(el("h2",b.titulo));
+    const meta=[b.genero,b.autor].filter(Boolean).join(", ");if(meta)card.append(el("p",meta));
+    if(b.r1&&b.r1.lido&&b.r2&&b.r2.lido)card.append(el("p","🍔 Os dois leram: hora do hambúrguer!"));
+    ["r1","r2"].forEach((k,n)=>{
+      const v=b[k]||{lido:false,nota:0},row=el("div","","r");
+      const nome=names["n"+(n+1)]||"Leitor "+(n+1);
+      const save=x=>run(()=>db.doc("livros/"+b.id).update({[k]:x}));
+      const lab=el("label"),c=el("input");c.type="checkbox";c.checked=v.lido;
+      c.onchange=()=>save({lido:c.checked,nota:v.nota});lab.append(c," Concluído");
+      const stars=el("span","","s");
+      for(let s=1;s<=5;s++){const bt=el("button","🌕",s<=v.nota?"on":"");bt.setAttribute("aria-label",`${nome}: ${s} luas`);bt.onclick=()=>save({lido:true,nota:v.nota===s?0:s});stars.append(bt)}
+      row.append(el("b",nome),lab,stars);card.append(row);
+    });
+    const del=el("button","Remover livro","del");
+    del.onclick=()=>{if(del.dataset.sure)run(()=>db.doc("livros/"+b.id).delete());else{del.dataset.sure=1;del.textContent="Toque de novo para remover"}};
+    card.append(del);return card;
+  }));
+}
+async function add(){
+  const titulo=$("t").value.trim();if(!titulo||!db)return;
+  const autor=$("a").value.trim();
+  await run(async()=>{await db.doc("livros/"+Date.now()+Math.random().toString(36).slice(2,6)).set({titulo,autor,genero:$("g").value,criado:Date.now()});$("t").value=$("a").value=""});
+}
+$("ok").onclick=add;
+$("t").onkeydown=$("a").onkeydown=e=>{if(e.key==="Enter")add()};
+["n1","n2"].forEach(k=>$(k).onchange=()=>db&&run(()=>db.doc("config/nomes").set({n1:$("n1").value.trim(),n2:$("n2").value.trim()})));
+(async()=>{
+  if(!window.firebase||!window.firebaseConfig||firebaseConfig.apiKey.startsWith("COLE")){$("info").textContent="Falta configurar o Firebase no arquivo config.js.";return}
+  firebase.initializeApp(firebaseConfig);
+  const auth=firebase.auth();
+  $("login").onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(()=>$("info").textContent="Não foi possível entrar. Tente de novo.");
+  let started=false;
+  auth.onAuthStateChanged(user=>{
+    $("login").hidden=!!user;
+    if(!user){$("info").textContent="Entre com sua conta Google para ver a estante.";return}
+    if(started)return;started=true;
+    db=firebase.firestore();
+  
+  const fail=()=>$("info").textContent="Não consegui carregar os livros. Tente abrir o app novamente.";
+  db.doc("config/nomes").onSnapshot(s=>{names=s.exists?s.data():{};["n1","n2"].forEach(k=>{if(document.activeElement!==$(k))$(k).value=names[k]||""});if(books.length)render()},fail);
+  db.collection("livros").onSnapshot(s=>{books=s.docs.map(d=>({...d.data(),id:d.id})).sort((x,y)=>x.criado-y.criado);$("ok").disabled=false;render()},fail);
+  });
+})();
+</script>
+</body>
+</html>
