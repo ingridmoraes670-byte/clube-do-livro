@@ -4,3 +4,4 @@ var firebaseConfig = {
   authDomain: "clube-do-livro-d6f8d.firebaseapp.com",
   projectId: "clube-do-livro-d6f8d",
   appId: "1:413766707801:web:56a7adbcf15df9e3c61f48"
+    };
